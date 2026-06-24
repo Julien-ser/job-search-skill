@@ -74,7 +74,7 @@ Start a Claude Code session and run `/mcp` — you should see `playwright` liste
 ### 1. Clone to your Claude skills directory
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/job-search-skill.git ~/.claude/skills/job-search
+git clone https://github.com/Julien-ser/job-search-skill.git ~/.claude/skills/job-search
 ```
 
 ### 2. Set up your preferences
