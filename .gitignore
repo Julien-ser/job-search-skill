@@ -1,0 +1,27 @@
+# Personal data — never commit
+preferences.md
+data/resume/*.pdf
+data/resume/*.md
+data/job-applications.md
+data/jobs/
+data/temp/
+data/cover-letter-*.txt
+data/cover-letter-*.pdf
+cover-letter-*.txt
+cover-letter-*.pdf
+resume.pdf
+resume-summary.md
+resume-summary.pdf
+job-history.md
+
+# Logs
+logs/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+
+# Keep template files even inside data/
+!data/resume/README.md
+!assets/templates/
