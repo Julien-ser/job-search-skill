@@ -226,6 +226,135 @@ None of these are ever committed to the repository.
 
 When searching LinkedIn, the skill automatically appends `&f_TPR=r3600` to filter for jobs posted in the **last hour**. This gives you a first-mover advantage before the application flood hits.
 
+---
+
+## Using With Other Agentic Frameworks
+
+The core of this skill is **framework-agnostic markdown** — `SKILL.md` is a structured instruction set that any LLM agent with file access and a browser tool can execute. Only the trigger mechanism changes per framework.
+
+### What every framework needs
+
+| Capability | Tool to provide |
+|---|---|
+| Read files | Any file read tool (`read_file`, `open()`, etc.) |
+| Write files | Any file write tool (for updating `job-applications.md`) |
+| Browser automation | Playwright MCP, Selenium, Browserbase, Playwright Python |
+| LLM reasoning | Any frontier LLM (Claude, GPT-5, Gemini) |
+
+---
+
+### CrewAI
+
+Load `SKILL.md` as an agent's `backstory` and provide a Playwright-based browser tool:
+
+```python
+from crewai import Agent, Task, Crew
+from crewai_tools import FileReadTool
+
+skill_instructions = open("SKILL.md").read()
+prefs = open("preferences.md").read()
+
+job_hunter = Agent(
+    role="Job Search Specialist",
+    goal="Find and apply to high-fit engineering roles",
+    backstory=skill_instructions,
+    tools=[FileReadTool(), your_playwright_browser_tool],
+    verbose=True
+)
+
+task = Task(
+    description=f"Run a job search using these preferences:\n\n{prefs}",
+    agent=job_hunter,
+    expected_output="Updated job-applications.md with results"
+)
+
+crew = Crew(agents=[job_hunter], tasks=[task])
+crew.kickoff()
+```
+
+---
+
+### LangGraph
+
+Wire the workflow as a LangGraph node — read `SKILL.md` as the system prompt and pass a browser tool:
+
+```python
+from langgraph.graph import StateGraph
+from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import SystemMessage, HumanMessage
+
+skill_instructions = open("SKILL.md").read()
+prefs = open("preferences.md").read()
+
+llm = ChatAnthropic(model="claude-opus-4-8").bind_tools([playwright_tool, file_write_tool])
+
+def job_search_node(state):
+    messages = [
+        SystemMessage(content=skill_instructions),
+        HumanMessage(content=f"Run job search. Preferences:\n{prefs}")
+    ]
+    response = llm.invoke(messages)
+    return {"messages": [response]}
+
+graph = StateGraph(...)
+graph.add_node("job_search", job_search_node)
+```
+
+---
+
+### Custom Python Agent (any LLM)
+
+```python
+import anthropic
+
+skill_md   = open("SKILL.md").read()
+prefs_md   = open("preferences.md").read()
+resume_pdf = read_pdf("data/resume/resume.pdf")
+
+client = anthropic.Anthropic()
+
+response = client.messages.create(
+    model="claude-opus-4-8",
+    max_tokens=8096,
+    system=skill_md,
+    messages=[{
+        "role": "user",
+        "content": f"Run a job search. Here are my preferences:\n\n{prefs_md}"
+    }],
+    tools=[playwright_browser_tool, file_read_tool, file_write_tool]
+)
+```
+
+---
+
+### OpenAI Agents SDK
+
+```python
+from agents import Agent, Runner
+
+skill_instructions = open("SKILL.md").read()
+
+agent = Agent(
+    name="JobHunter",
+    instructions=skill_instructions,
+    tools=[playwright_tool, file_read_tool, file_write_tool],
+    model="gpt-5"
+)
+
+result = Runner.run_sync(agent, "Run a job search using my preferences.md")
+```
+
+---
+
+### Key design principles for portability
+
+1. **All state lives in files** — `preferences.md` and `job-applications.md` are plain text. Any agent can read and write them.
+2. **No hardcoded API keys** — authentication happens in the browser (you log in manually), not in the agent.
+3. **Subagent-friendly** — `scripts/evaluate-jobs.md` is a standalone evaluation prompt you can pass to any sub-agent or LLM call in your framework.
+4. **Swap the LLM without changing the workflow** — the skill is instructions-first; any capable frontier model can follow them.
+
+---
+
 ## Roadmap
 
 - [x] Multi-board search (LinkedIn, Indeed, Glassdoor, external portals)
